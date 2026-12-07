@@ -1,8 +1,55 @@
-/*
+:root {
+    --grid-padding: 2rem;
+}
 
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
+button {
+    all: unset;
+}
 
-If your plugin does not need CSS, delete this file.
+#actionables-grid {
+    display: grid;
+    grid-template-columns: [name] minmax(30%, 80%) [do-button] 10rem;
+    padding: var(--grid-padding);
+    row-gap: 1rem;
+    column-gap: 0.5rem;
+}
 
-*/
+.actionables-grid-tile {
+    text-align: center;
+    box-shadow: rgba(100, 100, 111, 0.2) 0px 7px 29px 0px;
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+    color: var(--text-on-accent-inverted);
+}
+
+.theme-dark .actionables-grid-tile {
+    color: var(--text-on-accent);
+    background-color: var(--color-purple);
+}
+
+.actionables-grid-name-container {
+    grid-column: name;
+    border-top-left-radius: var(--radius-xl);
+    border-bottom-left-radius: var(--radius-xl);
+}
+
+.actionables-grid-frequency-description {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.actionables-grid-urgency {
+    grid-column: urgency;
+    color: black;
+}
+
+.actionables-grid-do-button {
+    grid-column: do-button;
+    border-top-right-radius: var(--radius-xl);
+    border-bottom-right-radius: var(--radius-xl);
+    cursor: pointer;
+}
+
+.actionables-grid-do-button:active {
+    font-weight: bold;
+}
