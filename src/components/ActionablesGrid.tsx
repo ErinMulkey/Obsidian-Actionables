@@ -1,3 +1,4 @@
+import { TargetedMouseEvent } from 'preact';
 import {
     Actionable
 } from '../actionablesService';
@@ -5,19 +6,30 @@ import {
 function ActionablesGridName({ actionable }: { actionable: Actionable }) {
     return (
         <div class='actionables-grid-tile actionables-grid-name-container'>
-            <div>{actionable.name}</div>
-            <div class='actionables-grid-frequency-description'>{`Every ${actionable.frequency} ${actionable.frequency === 1 ? 'day' : 'days'}`}</div>
+            <a onClick={(clickEvent: TargetedMouseEvent<HTMLAnchorElement>) => actionable.openFile(clickEvent)}>{actionable.name}</a>
+            {
+                (actionable.frequency === null)
+                && <div class='actionables-grid-quiet-text'>Frequency not set.</div>
+            }
+            <div class='actionables-grid-quiet-text'>
+                {
+                    (actionable.elapsedDays === null) ? "Not done before."
+                    : (actionable.frequency === null) ? `${actionable.elapsedDays} days passed`
+                    : `${actionable.elapsedDays} / ${actionable.frequency} days passed`
+                }
+            </div>
         </div>
     );
 }
 
 function ActionablesGridDoButton({ actionable }: { actionable: Actionable }) {
-    const colour = actionable.urgency.colour;
+    const { red, green, blue } = actionable.urgency.colour;
+    const textColour = ((0.299 * red + 0.587 * green + 0.114 * blue) > 186) ? 'black' : 'white';
 
     return (
         <button
             class='actionables-grid-do-button actionables-grid-tile'
-            style={`background-color: rgb(${colour.red}, ${colour.green}, ${colour.blue});`}
+            style={`background-color: rgb(${red}, ${green}, ${blue}); color: ${textColour};`}
             onClick={() => actionable.action()}
         >{actionable.urgency.toString()}</button>
     );

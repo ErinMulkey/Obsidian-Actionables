@@ -1,8 +1,10 @@
-import { App, TFile } from "obsidian";
+import { App, Keymap, TFile } from "obsidian";
+import { TargetedMouseEvent } from "preact";
 
 export class Urgency {
     // The point at which the heat colour corresponding to an urgency transitions through its midpoint colour.
-    private static readonly colourTransitionPoint = 0.7;
+    // Measured as a proportion of the desired frequency of any actionable.
+    private static readonly colourTransitionPoint = 0.75;
 
     // Colour codes corresponding to varying heat levels.
     private static readonly colourHeats: Record<'cold' | 'warm' | 'hot', Record<'red' | 'green' | 'blue', number>> = {
@@ -11,59 +13,59 @@ export class Urgency {
         hot: { red: 255, green: 96, blue: 96 }
     };
 
-    private readonly actionable: Actionable;
-    private readonly frequency: number;
+    private readonly frequency: number | null;
 
-    constructor(actionable: Actionable, frequency: number) {
+    public readonly actionable: Actionable;
+
+    constructor(actionable: Actionable, frequency: number | null) {
         this.actionable = actionable;
         this.frequency = frequency;
     }
 
-    public get lastDone(): Date | null {
-        return this.actionable.lastDone;
-    }
-
     public get value(): number {
-        if (this.lastDone === null) {
+        const elapsedDays = this.actionable.elapsedDays;
+
+        if (this.frequency === null || this.actionable.lastDone === null || elapsedDays === null) {
             return 1;
         }
 
-        const lastDoneMs = this.lastDone.getTime();
-        const todayMs = new Date().setHours(0, 0, 0, 0);
-        const elapsedDays = (todayMs - lastDoneMs) / (1000 * 60 * 60 * 24);
-
-        return 4 * elapsedDays / (4 * elapsedDays + this.frequency);
+        return elapsedDays / (elapsedDays + this.frequency);
     }
 
     /**
      * Get a smoothly interpolated colour code.
-     * @param level A number in the range `[0, 1]`, with `0` corresponding to `start` and `1` corresponding to `end`.
      * @param start The colour code returned for a `level` of `0`.
      * @param middle The colour code returned for a `level` of the colour transition point, defined in `Urgency`.
      * @param end The colour code returned for a `level` of `1`.
      * @returns A colour code corresponding to `level`.
      */
-    private static colourTransition(level: number, start: number, middle: number, end: number): number {
-        if (level <= this.colourTransitionPoint) {
-            return start + (middle - start) * level / this.colourTransitionPoint;
+    private colourTransition(start: number, middle: number, end: number): number {
+        const elapsedDays = this.actionable.elapsedDays;
+
+        if (this.frequency === null || elapsedDays === null) return end;
+
+        const criticalPoint = Urgency.colourTransitionPoint * this.frequency;
+
+        if (elapsedDays <= criticalPoint) {
+            const proportion = (elapsedDays * (criticalPoint + 1)) / (criticalPoint * (elapsedDays + 1))
+            return start + (middle - start) * proportion;
         } else {
-            return middle + (end - start) * (level - this.colourTransitionPoint) / (1 - this.colourTransitionPoint);
+            const proportion = 1 - 1 / (elapsedDays + 1 - criticalPoint);
+            return middle + (end - start) * proportion;
         }
     }
 
     public get colour(): { red: number, green: number, blue: number } {
-        const value = this.value;
+        const red = this.colourTransition(Urgency.colourHeats.cold.red, Urgency.colourHeats.warm.red, Urgency.colourHeats.hot.red);
+        const green = this.colourTransition(Urgency.colourHeats.cold.green, Urgency.colourHeats.warm.green, Urgency.colourHeats.hot.green);
+        const blue = this.colourTransition(Urgency.colourHeats.cold.blue, Urgency.colourHeats.warm.blue, Urgency.colourHeats.hot.blue);
 
-        return {
-            red: Urgency.colourTransition(value, Urgency.colourHeats.cold.red, Urgency.colourHeats.warm.red, Urgency.colourHeats.hot.red),
-            green: Urgency.colourTransition(value, Urgency.colourHeats.cold.green, Urgency.colourHeats.warm.green, Urgency.colourHeats.hot.green),
-            blue: Urgency.colourTransition(value, Urgency.colourHeats.cold.blue, Urgency.colourHeats.warm.blue, Urgency.colourHeats.hot.blue)
-        }
+        return { red, green, blue }
     }
 
     public static compare(urgencyA: Urgency, urgencyB: Urgency, order: 'ascending' | 'descending' = 'ascending') {
-        let keyA: number;
-        let keyB: number;
+        let keyA: number | null;
+        let keyB: number | null;
 
         if (urgencyA.value === urgencyB.value) {
             keyA = urgencyA.frequency;
@@ -74,42 +76,51 @@ export class Urgency {
         }
 
         switch (order) {
-            case 'ascending': return keyA - keyB;
-            case 'descending': return keyB - keyA;
+            case 'ascending':   return (keyA === null) ? -1 : (keyB === null) ? 1   : keyA - keyB;
+            case 'descending':  return (keyA === null) ? 1  : (keyB === null) ? -1  : keyB - keyA;
         }
     }
 
     public toString(): string {
-        return `${Math.round(this.value * 100)} %`;
+        return `${Math.round(this.value * 200)} %`;
     }
 }
 
 export class Actionable {
     public readonly name: string;
-    public readonly frequency: number;
+    public readonly frequency: number | null;
     public readonly urgency: Urgency;
 
     public get lastDone(): Date | null {
-        return this.privateLastDone;
+        return this._lastDone;
     }
 
-    private set lastDone(value: Date) {
-        const newLastDone = value;
-        newLastDone.setHours(0, 0, 0, 0);
+    public get elapsedDays(): number | null {
+        if (this.lastDone === null) return null;
 
-        this.privateLastDone = value;
+        const lastDoneMs = this.lastDone.getTime();
+        const todayMs = new Date().setHours(0, 0, 0, 0);
+
+        return (todayMs - lastDoneMs) / (1000 * 60 * 60 * 24);
+    }
+
+    private set lastDone(value: Date | null) {
+        const newLastDone = value;
+        newLastDone?.setHours(0, 0, 0, 0);
+
+        this._lastDone = value;
     }
 
     private readonly file: TFile;
     private readonly app: App;
-    private privateLastDone: Date | null;
+    private _lastDone: Date | null;
 
-    constructor(file: TFile, app: App, name: string, frequency: number, lastDone: Date) {
+    constructor(file: TFile, app: App, name: string, frequency: number | null, lastDone: Date | null) {
         this.file = file;
         this.app = app;
         this.name = name;
         this.frequency = frequency;
-        this.lastDone = this.privateLastDone = lastDone;
+        this.lastDone = this._lastDone = lastDone;
         this.urgency = new Urgency(this, this.frequency);
     }
 
@@ -121,11 +132,18 @@ export class Actionable {
         const newLastDone = new Date();
         const newLastDoneDateString = `${newLastDone.getFullYear().toString()}-${(newLastDone.getMonth() + 1).toString().padStart(2, '0')}-${newLastDone.getDate().toString().padStart(2, '0')}`;
 
-        void this.app.fileManager.processFrontMatter(this.file, (frontmatter: Record<string, string>) => {
-            frontmatter[frontmatterKeys.lastDone] = newLastDoneDateString;
-        }).then((() => {
-            this.lastDone = newLastDone;
-        }).bind(this));
+        this.app.fileManager.processFrontMatter(this.file, (frontmatter: Record<string, string>) => frontmatter[frontmatterKeys.lastDone] = newLastDoneDateString)
+            .then((() => this.lastDone = newLastDone).bind(this))
+            .catch((reason) => console.warn(`Problem encountered: ${reason}`));
+    }
+
+    public openFile(clickEvent: TargetedMouseEvent<HTMLAnchorElement>): void {
+        if (clickEvent.button !== 0 && clickEvent.button !== 1) return;
+
+        clickEvent.preventDefault();
+        const path = this.file.path;
+        const modEvent = Keymap.isModEvent(clickEvent);
+        void this.app.workspace.openLinkText(path, '', modEvent);
     }
 };
 
@@ -141,8 +159,6 @@ const frontmatterKeys = {
  * @returns `Actionable` object if YAML parsing successfully took place, `null` otherwise.
  */
 export async function actionableFromFile(file: TFile, app: App): Promise<Actionable | null> {
-    const name = file.basename || null;
-
     let frequency: number | null = null;
     let lastDone: Date | null = null;
 
@@ -154,7 +170,13 @@ export async function actionableFromFile(file: TFile, app: App): Promise<Actiona
             lastDone = Number.isNaN(parsedLastDone.getTime()) ? null : parsedLastDone;
         });
 
-        return (name === null || frequency === null || lastDone === null) ? null : new Actionable(file, app, name, frequency, lastDone);
+        const baseName = file.basename || null;
+        const name =
+            (baseName === null) ? 'A malformed actionable name was provided.'
+            : (frequency === null) ? `Add Frequency to the Actionable "${baseName}"`
+            : baseName;
+
+        return new Actionable(file, app, name, frequency, lastDone);
     } catch {
         return null;
     }

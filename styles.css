@@ -8,7 +8,7 @@ button {
 
 #actionables-grid {
     display: grid;
-    grid-template-columns: [name] minmax(30%, 80%) [do-button] 10rem;
+    grid-template-columns: [name] minmax(60%, 80%) [do-button] auto;
     padding: var(--grid-padding);
     row-gap: 1rem;
     column-gap: 0.5rem;
@@ -22,18 +22,14 @@ button {
     color: var(--text-on-accent-inverted);
 }
 
-.theme-dark .actionables-grid-tile {
-    color: var(--text-on-accent);
-    background-color: var(--color-purple);
-}
-
 .actionables-grid-name-container {
     grid-column: name;
     border-top-left-radius: var(--radius-xl);
     border-bottom-left-radius: var(--radius-xl);
+    background: var(--background-secondary-alt);
 }
 
-.actionables-grid-frequency-description {
+.actionables-grid-quiet-text {
     color: var(--text-muted);
     font-style: italic;
 }
@@ -48,8 +44,9 @@ button {
     border-top-right-radius: var(--radius-xl);
     border-bottom-right-radius: var(--radius-xl);
     cursor: pointer;
+    padding: 1rem;
 }
 
-.actionables-grid-do-button:active {
+.actionables-grid-do-button:active, .actionables-grid-do-button:hover {
     font-weight: bold;
 }

@@ -27,7 +27,8 @@ export class ActionablesBasesView extends BasesView {
 	constructor(controller: QueryController, parentEl: HTMLElement) {
 		super(controller);
 		this.containerEl = parentEl.createDiv({ cls: 'actionables-container' });
-        void this.renderView();
+        this.renderView()
+			.catch((reason) => console.warn(`Problem encountered: ${reason}`));
 	}
 
     private async renderView(): Promise<void> {
@@ -54,7 +55,8 @@ export class ActionablesBasesView extends BasesView {
 	}
 
 	public onDataUpdated(): void {
-		void this.renderView();
+		this.renderView()
+			.catch((reason) => console.warn(`Problem encountered: ${reason}`));
 	}
 
 	private async getAllActionables(actionables: Actionable[] = [], folder: TFolder | null | undefined = undefined): Promise<Actionable[] | null> {
