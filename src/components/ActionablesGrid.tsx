@@ -9,7 +9,7 @@ function ActionablesGridName({ actionable }: { actionable: Actionable }) {
             <a onClick={(clickEvent: TargetedMouseEvent<HTMLAnchorElement>) => actionable.openFile(clickEvent)}>{actionable.name}</a>
             {
                 (actionable.frequency === null)
-                && <div class='actionables-grid-quiet-text'>Frequency not set.</div>
+                && <div class='actionables-grid-quiet-text'>Frequency not set</div>
             }
             <div class='actionables-grid-quiet-text'>
                 {
